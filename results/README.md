@@ -1,23 +1,12 @@
-# results/
+# Aggregate Summary Results
 
-Small outputs tracked in Git. Large artefacts (`*.pkl`) are not.
+This directory contains **aggregate summary tables only** (cohort medians/IQRs, 5-fold cross-validation means/standard deviations, out-of-distribution detection metrics, and Holm-Bonferroni significance tests). Zero patient-level rows, prediction arrays (`*.npz`), or model checkpoints (`*.pkl`) are stored in this repository in compliance with the PhysioNet Data Use Agreement.
 
-- **`paper_tables/`** – the tables behind the paper's reported numbers. Produced by
-  `scripts/make_paper_outputs.py` from the saved out-of-fold predictions
-  (`predictions_*.pkl`): main metrics, DeLong and Wilcoxon tests, operating-point
-  metrics, and 5-fold decision curves. If a number here differs from another file,
-  this folder is the reference.
-- **`results_MIMIC_IV.csv`, `results_eICU.csv`, `results_JUCO_XGB_MIMIC_IV.csv`,
-  `aggregate_results.csv`** – the pipeline's own per-run summaries. They agree with
-  `paper_tables/` to about the third decimal (for example JUCO MIMIC-IV AUROC 0.8143
-  here against 0.8141 there) because they come from separate evaluation passes.
-- **`stress_results_incremental.csv`** – MNAR stress test (2 folds, 10-70%); input to
-  the stress-test figure.
-- **`ablation_MIMIC_IV.csv`, `dca_*.csv`, `missingness_stress_MIMIC_IV.csv`,
-  `statistical_tests.csv`, `bootstrap_ci_auroc.csv`, `supplementary_metrics.csv`** –
-  intermediate outputs of Parts 1-3. The `dca_*.csv` files use fewer folds than
-  `paper_tables/dca_*_5fold.csv`; `statistical_tests.csv` holds fold-level Wilcoxon
-  results only.
-- **`metric_comparison`, `ablation_study`, `fig_missingness`, `fig_dca` (pdf/png)** –
-  quick-look plots written by `JUCO_Part3_Aggregate.py` from the CSVs above. The
-  figures for the paper are in `figures/`.
+## Subdirectories
+
+- `stage3a/` - MIMIC-IV vs. eICU 32-analyte ETL parity audit (`etl_parity_audit.csv`) and Fold 1 diagnostic checks.
+- `stage3b/` - 5-fold MIMIC-IV clean, progressive MNAR (0-70%), and clinical panel-dropout summaries, zero-shot eICU transfer, 5-fold eICU internal CV (in-hospital and ICU mortality), runtime logs, and DeLong/bootstrap statistics.
+- `stage3c/` - Full A0-A6 component ablation matrices, CQR vs. uncalibrated raw quantile masked-analyte coverage (`task2_cqr_vs_raw_picp.csv`), complete zero-shot eICU transfer including `MICE+XGBoost`, `A0`, and `A2 (-W)`, and eICU observed-panel / Renal+Hematology OOD audits.
+- `input_gate_audit/` - Head-to-head comparison of `DW-U_route` against static input-space CQR gates (`Gate-A`, `Gate-B`, `Gate-C1`, `Gate-C2`, `Gate-C2-T`) bolted onto `MICE+XGBoost`, including clinical panel selectivity and baseline-risk confounder logit-space damage controls.
+- `adaptive_fusion/` - Conformal routing-entropy-gated adaptive fusion (`Adapt-DW`), negative control on naive logit temperature scaling, exact matched-coverage (`10.64%`) zero-shot eICU table, and synthetic Theorem 1-2 verification results.
+- `jbi_summary/` - Consolidated 5-fold `Adapt-DW[q70_q98]` tables, schedule sensitivity (`q70_q98`, `q80_q99`, `q85_q995`), Holm-Bonferroni significance suites, panel-loss dose-response (`0-3` dropped panels), and Brier Skill Score (`BSS`) retained-vs-deferred summaries.

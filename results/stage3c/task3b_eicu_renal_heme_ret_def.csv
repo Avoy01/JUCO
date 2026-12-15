@@ -1,0 +1,11 @@
+Model,Subset,N,Pct,Mort,AUROC,AUPRC,Brier,ECE_unif,PanelDeprived_Frac
+JUCO-v2 (+W),Retained (Gate2=0),21179,0.8093,0.1023,0.8182,0.399,0.0761,0.0135,0.7061
+JUCO-v2 (+W),Deferred (Gate2=1),4991,0.1907,0.0411,0.7465,0.1564,0.0378,0.0176,0.9409
+A2: JUCO-v2 (-W),Retained (Gate2=0),21465,0.8202,0.1023,0.8127,0.3962,0.0766,0.0168,0.7099
+A2: JUCO-v2 (-W),Deferred (Gate2=1),4705,0.1798,0.0376,0.7357,0.1468,0.0349,0.0116,0.9379
+TunedCatBoost (DualGate-VE),Retained (Gate2=0),24366,0.9311,0.0712,0.8139,0.3129,0.0572,0.0065,0.7474
+TunedCatBoost (DualGate-VE),Deferred (Gate2=1),1804,0.0689,0.3525,0.7302,0.6135,0.1967,0.0593,0.7977
+5-Seed LGBM Ensemble (DualGate),Retained (Gate2=0),24691,0.9435,0.0737,0.8218,0.3559,0.0572,0.007,0.749
+5-Seed LGBM Ensemble (DualGate),Deferred (Gate2=1),1479,0.0565,0.3739,0.6851,0.5647,0.2114,0.0354,0.7823
+TunedExtraTrees (DualGate),Retained (Gate2=0),25176,0.962,0.0742,0.7663,0.2059,0.0638,0.0041,0.7532
+TunedExtraTrees (DualGate),Deferred (Gate2=1),994,0.038,0.506,0.6544,0.6781,0.2328,0.0675,0.6922

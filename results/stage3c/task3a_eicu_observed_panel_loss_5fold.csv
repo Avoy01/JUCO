@@ -1,0 +1,31 @@
+Filter,N_Stays_5Fold,Model,OOD_AUROC_mean,OOD_AUROC_std
+All_Stays (Noisy Label),130853,JUCO-v2 (DualGate-DW),0.5221,0.0261
+All_Stays (Noisy Label),130853,TunedLightGBM,0.4648,0.0063
+All_Stays (Noisy Label),130853,TunedXGBoost,0.465,0.0066
+All_Stays (Noisy Label),130853,TunedCatBoost (DualGate-VE),0.4506,0.0071
+All_Stays (Noisy Label),130853,5-Seed LGBM Ensemble (DualGate),0.4555,0.005
+All_Stays (Noisy Label),130853,TunedExtraTrees (DualGate),0.4105,0.0053
+All_Stays_TrueObservedLossLabel,130853,JUCO-v2 (DualGate-DW),0.4559,0.0095
+All_Stays_TrueObservedLossLabel,130853,TunedLightGBM,0.566,0.0064
+All_Stays_TrueObservedLossLabel,130853,TunedXGBoost,0.5658,0.0057
+All_Stays_TrueObservedLossLabel,130853,TunedCatBoost (DualGate-VE),0.5426,0.0066
+All_Stays_TrueObservedLossLabel,130853,5-Seed LGBM Ensemble (DualGate),0.577,0.0041
+All_Stays_TrueObservedLossLabel,130853,TunedExtraTrees (DualGate),0.5923,0.0043
+Obs_>=1_of_3_Panels,100314,JUCO-v2 (DualGate-DW),0.5277,0.0309
+Obs_>=1_of_3_Panels,100314,TunedLightGBM,0.4554,0.0085
+Obs_>=1_of_3_Panels,100314,TunedXGBoost,0.4562,0.0088
+Obs_>=1_of_3_Panels,100314,TunedCatBoost (DualGate-VE),0.4345,0.0087
+Obs_>=1_of_3_Panels,100314,5-Seed LGBM Ensemble (DualGate),0.4433,0.007
+Obs_>=1_of_3_Panels,100314,TunedExtraTrees (DualGate),0.3759,0.0064
+Obs_>=2_of_3_Panels,57645,JUCO-v2 (DualGate-DW),0.5418,0.041
+Obs_>=2_of_3_Panels,57645,TunedLightGBM,0.4362,0.0151
+Obs_>=2_of_3_Panels,57645,TunedXGBoost,0.4384,0.0149
+Obs_>=2_of_3_Panels,57645,TunedCatBoost (DualGate-VE),0.4132,0.0111
+Obs_>=2_of_3_Panels,57645,5-Seed LGBM Ensemble (DualGate),0.4226,0.0111
+Obs_>=2_of_3_Panels,57645,TunedExtraTrees (DualGate),0.3343,0.0089
+Obs_All_3_Panels,20068,JUCO-v2 (DualGate-DW),0.6046,0.0438
+Obs_All_3_Panels,20068,TunedLightGBM,0.414,0.0166
+Obs_All_3_Panels,20068,TunedXGBoost,0.4182,0.0143
+Obs_All_3_Panels,20068,TunedCatBoost (DualGate-VE),0.4001,0.0109
+Obs_All_3_Panels,20068,5-Seed LGBM Ensemble (DualGate),0.4032,0.0148
+Obs_All_3_Panels,20068,TunedExtraTrees (DualGate),0.2842,0.014

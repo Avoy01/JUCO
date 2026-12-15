@@ -1,68 +1,54 @@
-# JUCO: Joint Uncertainty-Calibrated Optimisation for ICU Mortality Prediction
+# JUCO v2: Path-Conditional Fuzzy Routing and Conformal Adaptive Gating
 
-Code accompanying the paper *"JUCO: A Joint Uncertainty-Calibrated Optimisation Framework for ICU Mortality Prediction with Safe Abstention Under Informative Missingness"* (Chowdhury, Kumari, Tripathi).
+Code and verified aggregate results for **JUCO v2** (*Path-Conditional Fuzzy Routing and Conformal Adaptive Gating Resolve Silent Overconfidence Under Informative Missingness*, Chowdhury, Kumari, and Tripathi).
 
-JUCO predicts in-hospital mortality from the first 24 hours of an ICU stay and is built for the case where missingness itself is informative (MNAR). It has four parts, all implemented in `juco_core.py`:
+> **Legacy v1 Archive:** The original v1.0 codebase is preserved untouched on branch [`legacy-v1`](https://github.com/Avoy01/JUCO/tree/legacy-v1).
 
-1. **Adaptive quantile imputation**: LightGBM quantile regressors give a lower and an upper bound for each missing value instead of a point estimate.
-2. **Proportional fuzzy transformation**: each interval becomes a trapezoidal fuzzy number, so wider intervals carry more uncertainty.
-3. **Fuzzy decision forest with joint optimisation**: a 180-tree soft-routing forest, with the uncertainty and forest hyper-parameters θ = (α_L, α_U, η, d_max, n_min) tuned jointly by two-stage Differential Evolution.
-4. **Safe abstention**: cases whose predictive entropy exceeds a per-fold threshold τ are deferred to a clinician. Quality is reported with AURC and Risk@90 on the full entropy-ranked risk-coverage curve.
+## Overview
 
-Frozen θ\* from the MIMIC-IV Fold 1 search: α_L = 0.0555, α_U = 0.9384, η = 0.2869, d_max = 6, n_min = 33. `scripts/extract_theta_star.py` reads it from the checkpoint.
+In electronic health records (EHRs), laboratory and physiological measurements are often Missing Not At Random (MNAR): healthy patients undergo fewer invasive assays than critically ill patients. Standard gradient-boosted decision trees (GBDTs) learn default missing-value split directions toward low-risk leaves, creating **Silent Overconfidence** when clinical panels are delayed or absent during deployment or hospital transfer.
 
-## Headline results (5-fold patient-level GroupKFold, mean over folds)
+JUCO v2 resolves this failure through a strictly fold-internal, four-phase framework implemented in `juco_v2/`:
 
-| Dataset | Model | AUROC | ECE | AURC |
-|---|---|---|---|---|
-| MIMIC-IV (82,785 stays, 10.58% mortality) | JUCO | 0.8141 | 0.0057 | 0.0337 |
-| | XGBoost | 0.8421 | 0.0072 | 0.0285 |
-| | MissForest+XGB | 0.8431 | 0.0062 | 0.0282 |
-| eICU (162,136 stays, 5.32% mortality; θ\* frozen) | JUCO | 0.8191 | 0.0029 | 0.0161 |
-| | XGBoost | 0.8343 | 0.0030 | 0.0152 |
+1. **Phase 0 (Fold-Internal Robust Scaling & Schema Construction):** Patient-disjoint 5-fold cross-validation (`60%` train, `15%` validation, `15%` calibration-1, `10%` calibration-2) with fold-internal median/IQR scaling and 214 harmonized clinical features across 32 vitals and laboratories.
+2. **Phase 1 (Unbiased Same-Analyte-Excluded CQR Imputation):** LightGBM quantile regressors trained without mortality class weights (`w_i = 1`), strictly excluding sibling columns of the same analyte and calibrated via Conformalized Quantile Regression (CQR) on `D_cal1` for finite-sample 90% coverage (`0.901` empirical PICP on masked analytes).
+3. **Phase 2 & 3 (Asymmetric Fuzzy Representation & Parallel Fuzzy Decision Forest):** Skewness-preserving asymmetric trapezoids routed through a Numba-accelerated parallel axis-aligned Fuzzy Decision Forest using scale-invariant core-referenced sigmoid gates for uncertain features and exact crisp routing for observed/binary features.
+4. **Phase 4 (Depth-Weighted Routing Entropy, Conformal Adaptive Fusion & Gate-2 Deferral):** Extracts `DW-U_route` in a single forward pass to (a) dynamically blend a high-discrimination crisp base model with the fuzzy forest (`Adapt-DW[q70_q98]`) and (b) raise a finite-sample-calibrated Gate-2 clinical deferral alert when high-impact splits lose evidence.
 
-JUCO does not win on raw discrimination. Its case rests on calibration and on robustness: when the training-time MNAR masking rate rises from 10% to 70%, JUCO's AUROC falls by 0.023, against 0.054 for XGBoost and 0.056 for MissForest+XGB. The full tables are in `results/paper_tables/`.
+## Headline Verified Results (5-Fold Patient-Disjoint CV & External Transfer)
 
-## Repository layout
+| Evaluation Regime | Metric | `Adapt-DW (LGBM+JUCO)` | `JUCO-v2 (-W)` | `TunedLightGBM` | `MICE+XGBoost` | `CatBoost VE` |
+|---|---|---:|---:|---:|---:|---:|
+| **MIMIC-IV Clean** (`N = 73,908`) | AUROC | **0.8693** | 0.8484 | 0.8705 | 0.8675 | 0.8705 |
+| **MIMIC-IV MNAR 50%** | ECE (lower better) | **0.0389** | 0.0366 | 0.2130 | 0.0145 | 0.2036 |
+| **MIMIC-IV Drop ABG+Liver+Coag** | Panel OOD AUROC | **0.7694** | **0.7694** | 0.4494 | 0.4643 | 0.4139 |
+| **Zero-Shot MIMIC -> eICU** (`N = 130,853`, Raw) | AUROC / ECE | 0.8180 / 0.0211 | 0.8152 / 0.0226 | 0.7885 / 0.0389 | **0.8342** / 0.0314 | 0.8165 / 0.0382 |
+| **Zero-Shot eICU Matched 10.64% Coverage** | Retained AUROC / ECE | 0.8617 / 0.0110 | 0.8612 / **0.0085** | 0.6989* / 0.0258* | 0.8108† / 0.0738† | 0.7294 / 0.0213 |
+| **eICU Renal+Hematology Dropout** | Panel OOD AUROC | **0.9746** | **0.9746** | 0.4090* | N/A | 0.4618 |
+
+*\*5-Seed LightGBM Ensemble; †MICE+XGBoost augmented with Gain-Importance-Weighted CQR (`Gate-C2`). Full 5-fold mean ± SD tables and Holm-Bonferroni significance tests are in `results/`.*
+
+## Repository Structure
 
 ```text
-juco_core.py                 data loaders, imputer, fuzzy forest, DE optimiser, abstention, baselines, metrics
-JUCO_Part1_MIMIC.py          MIMIC-IV primary experiment (DE on fold 1, 5-fold evaluation) and ablations
-JUCO_Part1B_Robustness.py    JUCO-XGB, MNAR stress test, decision-curve inputs
-JUCO_Part2_eICU.py           eICU external validation with frozen θ*
-JUCO_Part3_Aggregate.py      post-processing: aggregate tables, Wilcoxon / Friedman tests, summary plots
+juco_v2/                     Core Python package (ETL, splitting, CQR, fuzzy forest, abstention, baselines, metrics)
+tests/
+  test_juco_v2.py            Unit and regression suite (zero leakage, edge cases, tie consistency, CQR PICP, Dual-Gate)
 scripts/
-  make_paper_outputs.py      regenerates the result figures (stress test, risk-coverage, decision curves, reliability) and tables from saved predictions
-  cohort_summary.py          cohort characteristics tables (cohort characteristics)
-  extract_theta_star.py      prints the frozen θ* from the MIMIC-IV checkpoint
-  debug_cohort.py            loads both datasets and prints cohort statistics (no training)
-  inspect_files.py           checks that the raw PhysioNet files are in place
-figures/                     architecture_overview, method_pipeline (diagrams); mnar_stress_test, risk_coverage, decision_curves, reliability (results)
-results/                     small result CSVs from the pipeline; paper_tables/ holds the tables behind the paper
+  run_stage3a.py             ETL parity audit (MIMIC-IV vs. eICU) and Fold 1 verification
+  run_stage3b.py             Master 5-fold MIMIC-IV, MNAR/Panel stress tests, Zero-Shot eICU, and 5-fold eICU CV
+  run_stage3c_patch.py       Complete A0-A6 ablations, CQR vs. raw quantile PICP, and eICU observed-panel/Renal+Heme OOD
+  run_input_gate_audit.py    Static input-space CQR gates (Gate-A/B/C1/C2/C2-T) & baseline-risk confounder audit
+  run_adaptive_fusion.py     Routing-entropy-gated adaptive fusion, matched-coverage eICU, and synthetic Theorem 1-2 check
+  run_jbi_stats.py           5-fold adaptive fusion parity, schedule sensitivity, and Holm-Bonferroni paired bootstrap suite
+  make_jbi_figures.py        Regenerates publication figures (PDF + 300 DPI PNG) from aggregate CSVs in results/
+  make_jbi_tables.py         Regenerates booktabs LaTeX tables from aggregate CSVs in results/
+results/                     Aggregate summary CSVs only (zero patient-level records or checkpoints)
 ```
 
-Large artefacts (`*.pkl` checkpoints and predictions) and raw data are not tracked.
+## Installation
 
-## Data
-
-Both datasets need credentialed PhysioNet access and are not redistributed here:
-
-- MIMIC-IV v2.2: https://physionet.org/content/mimiciv/2.2/
-- eICU Collaborative Research Database v2.0: https://physionet.org/content/eicu-crd/2.0/
-
-Layout expected under the repository root:
-
-```text
-mimic-iv/hosp/{admissions,patients,labevents}.csv.gz
-mimic-iv/icu/{icustays,chartevents}.csv.gz
-eicu/{patient,lab,vitalPeriodic}.csv.gz
-```
-
-Run `python scripts/inspect_files.py` to confirm the files are found. The PhysioNet data use agreement forbids redistributing patient-level data, so the saved prediction files (`predictions_*.pkl`) are also kept out of the repository.
-
-## Setup
-
-Python 3.10 or newer.
+Python 3.10+ is recommended:
 
 ```bash
 python -m venv .venv
@@ -70,36 +56,49 @@ source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-TabNet (`pytorch-tabnet`, `torch`) is optional; without it the TabNet baseline is skipped with a warning. The full pipeline was run on a 32-vCPU, 128 GB machine. For a smoke test, lower `cfg.n_trees`, the `cfg.de_*` population and iteration settings, the worker counts, and set `cfg.run_folds = 1` in the script you run.
-
-## Reproducing the paper
-
-Run from the repository root, in this order. Each step reads the checkpoints written by the earlier ones.
+Verify the installation and core mathematical invariants without requiring clinical datasets:
 
 ```bash
-python scripts/debug_cohort.py        # optional: cohort sizes, mortality, feature counts
-python JUCO_Part1_MIMIC.py            # MIMIC-IV: DE search on fold 1, 5-fold evaluation, ablations
-python JUCO_Part1B_Robustness.py      # JUCO-XGB, MNAR stress test 10-70%, DCA (reuses frozen θ*)
-python JUCO_Part2_eICU.py             # eICU: θ* frozen, every model refit per fold (resumable)
-python JUCO_Part3_Aggregate.py        # aggregate tables and tests
-python scripts/make_paper_outputs.py  # result figures and tables from out-of-fold predictions
-python scripts/cohort_summary.py      # cohort tables
+pytest tests/test_juco_v2.py -v
 ```
 
-Protocol: patient-level non-stratified GroupKFold with 5 folds; within each training fold, 60/20/20 train/validation/calibration; 35 features chosen by mutual information per fold; imputers, feature selection, isotonic calibration and τ are refit in every fold; on eICU only θ\* is carried over from MIMIC-IV. The extra MNAR mask is applied to training and validation splits only, never to test data. Pooled-prediction DeLong tests use Bonferroni correction (α = 0.01 on MIMIC-IV, 0.0083 on eICU); fold-level Wilcoxon tests with five folds cannot go below p = 0.0625.
+## PhysioNet Clinical Data Setup
 
-`scripts/make_paper_outputs.py` takes optional arguments `[results_dir] [figures_dir]`. It needs `results/predictions_MIMIC_IV.pkl`, `results/predictions_eICU.pkl` and `results/stress_results_incremental.csv`.
+MIMIC-IV and eICU require credentialed access via PhysioNet and are never redistributed in this repository:
 
-## Notes and known limits
+- **MIMIC-IV v2.2:** https://physionet.org/content/mimiciv/2.2/
+- **eICU Collaborative Research Database v2.0:** https://physionet.org/content/eicu-crd/2.0/
 
-- The seeds are fixed, but LightGBM, XGBoost and the parallel DE search can differ slightly across hardware and library versions, so re-runs may not reproduce the last decimal.
-- On eICU the τ rule never binds, so no cases are deferred there; the abstention curves are still reported.
-- The MIMIC-IV deferral rate at τ\* is not saved in the released outputs.
+Place the downloaded gzipped CSV files under the repository root (or point `JUCO_DATA_ROOT` to your data directory):
 
-## Citation
+```text
+mimic-iv/hosp/{admissions,patients,labevents}.csv.gz
+mimic-iv/icu/{icustays,chartevents}.csv.gz
+eicu/{patient,lab,vitalPeriodic}.csv.gz
+```
 
-If you use this code, please cite the paper (see `CITATION.cff`). The reference will be updated here once it is published.
+*Note:* The local eICU extraction uses `vitalPeriodic.csv.gz` (invasive arterial blood pressure), documented explicitly in `juco_v2/config.py` and `results/stage3a/etl_parity_audit.csv`.
 
-## Licence
+## Reproducing Experiments, Figures, and Tables
 
-MIT, see `LICENSE`. The licence covers the code only; the datasets keep their own PhysioNet terms.
+### 1. Regenerate figures and tables directly from committed aggregate CSVs (no clinical data needed)
+
+```bash
+python scripts/make_jbi_figures.py   # Writes PDF + PNG figures to outputs/figures/
+python scripts/make_jbi_tables.py    # Writes booktabs LaTeX tables to outputs/tables/
+```
+
+### 2. Run the full end-to-end clinical benchmark pipeline (requires PhysioNet files)
+
+```bash
+python scripts/run_stage3a.py
+python scripts/run_stage3b.py --part all
+python scripts/run_stage3c_patch.py --part all
+python scripts/run_input_gate_audit.py
+python scripts/run_adaptive_fusion.py
+python scripts/run_jbi_stats.py
+```
+
+## License & Citation
+
+Released under the MIT License (`LICENSE`). See `CITATION.cff` for citation metadata.

@@ -18,8 +18,29 @@ env/
 .vscode/
 .idea/
 
-# Local scratch/duplicate workspace
-New folder/
+# Local datasets and protected clinical data (PhysioNet DUA)
+mimic-iv/
+eicu/
+cache/
+*.csv.gz
+*.parquet
+*.feather
+
+# Generated model artifacts, patient-level checkpoints, and logs
+*.pkl
+*.joblib
+*.pickle
+*.npz
+*.npy
+*.nbc
+*.nbi
+*.log
+*.tmp
+*checkpoint*
+*_ckpts/
+catboost_info/
+outputs/
+results/*.txt
 
 # LaTeX build outputs
 *.aux
@@ -29,35 +50,12 @@ New folder/
 *.fdb_latexmk
 *.fls
 *.lof
-*.log
 *.lot
 *.out
 *.run.xml
 *.synctex.gz
 *.toc
 *.abs
-
-# Local datasets and protected clinical data
-mimic-iv/
-eicu/
-*.csv.gz
-*.parquet
-*.feather
-
-# Generated model artifacts, checkpoints, and logs
-*.pkl
-*.joblib
-*.pickle
-*.nbc
-*.nbi
-*.log
-*.tmp
-*checkpoint*
-results/*.pkl
-results/*checkpoint*
-results/*log*.txt
-results/debug_*output*.txt
-results/debug_*err*.txt
 
 # Archives and temporary exports
 *.zip
@@ -66,6 +64,14 @@ results/debug_*err*.txt
 *.tar
 *.tar.gz
 *.docx
+*.drawio
+*.crswap
+
+# Local working backups and unpublished manuscript drafts
+Juco_upgrade/
+paper_*/
+CHECKPOINT_*.md
+STAGE_*.md
 
 # OS files
 Thumbs.db

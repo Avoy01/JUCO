@@ -1,0 +1,12 @@
+Model,Panel_OOD_AUROC
+"JUCO-v2 (Hellinger, DE, d=14) [lr=0]",0.4656
+"JUCO-v2 (Hellinger, DE, d=14) [RouteCalib: lr=0.00,lv=0.10]",0.7653
+"JUCO-v2 (Hellinger, DE, d=14) [DW-RouteCalib: lr=0.00,lv=0.10]",0.7607
+"JUCO-v2 (IG, Fixed, d=14) [RouteCalib: lr=0.00,lv=0.10]",0.7621
+"JUCO-v2 (Extra-Fuzzy, Hellinger, d=18) [RouteCalib: lr=0.00,lv=0.10]",0.741
+"Crisp Forest V2 (Median, No Fuzzy) [lr=0]",0.4527
+TunedLightGBM,0.4643
+TunedXGBoost,0.4633
+TunedCatBoost (VE Unc),0.4238
+5-Seed LGBM Ensemble,0.4639
+TunedExtraTrees,0.417
