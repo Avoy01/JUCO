@@ -63,10 +63,10 @@ def setup_rc() -> None:
     })
 
 
-def save_fig(fig: plt.Figure, stem: str, tight: bool = True) -> None:
+def save_fig(fig: plt.Figure, stem: str, tight: bool = True, pad_inches: float = 0.08) -> None:
     pdf_p = os.path.join(FIG_DIR, f"{stem}.pdf")
     png_p = os.path.join(FIG_DIR, f"{stem}.png")
-    kw = {"bbox_inches": "tight"} if tight else {}
+    kw = {"bbox_inches": "tight", "pad_inches": pad_inches} if tight else {}
     fig.savefig(pdf_p, **kw)
     fig.savefig(png_p, dpi=300, **kw)
     plt.close(fig)
@@ -181,9 +181,9 @@ def make_graphical_abstract() -> None:
 # FIGURE 1: 4-Phase Methodology + Conformal Adaptive Fusion Schematic
 # ---------------------------------------------------------------------------
 def make_fig1_architecture() -> None:
-    fig, ax = plt.subplots(figsize=(11.4, 4.6))
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 44)
+    fig, ax = plt.subplots(figsize=(11.4, 5.05))
+    ax.set_xlim(-0.5, 100.5)
+    ax.set_ylim(0, 47.5)
     ax.axis("off")
 
     def draw_box(x, y, w, h, title, body, fc, ec, title_fc):
@@ -201,13 +201,13 @@ def make_fig1_architecture() -> None:
                                      arrowstyle="-|>,head_length=5.5,head_width=3.2",
                                      color=color, linewidth=1.55, linestyle=ls, zorder=5))
 
-    ax.text(50, 41.8,
+    ax.text(50, 44.6,
             "Path-Conditional Fuzzy Routing and Conformal Adaptive Gating (JUCO-v2 + Adapt-DW)",
             ha="center", va="center", fontsize=10.6, fontweight="bold", color="#111827")
-    ax.text(50, 39.0,
+    ax.text(50, 40.4,
             r"Patient-disjoint fold split   |   $\mathcal{D}_{\mathrm{tr}}$ (60%)   |   $\mathcal{D}_{\mathrm{val}}$ (15%)   |   $\mathcal{D}_{\mathrm{cal1}}$ (15%, Split-CQR + Platt)   |   $\mathcal{D}_{\mathrm{cal2}}$ (10%, Conformal $\tau_{70}, \tau_{95}, \tau_{98}$)",
             ha="center", va="center", fontsize=7.7, color="#374151",
-            bbox=dict(boxstyle="round,pad=0.28", facecolor="#F3F4F6", edgecolor="#D1D5DB"))
+            bbox=dict(boxstyle="round,pad=0.30", facecolor="#F3F4F6", edgecolor="#D1D5DB"))
 
     y0, h0, w = 13.0, 23.0, 17.6
     xs = [1.0, 21.1, 41.2, 61.3, 81.4]
@@ -251,7 +251,7 @@ def make_fig1_architecture() -> None:
     draw_arrow(79.2, 7.6, 81.2, 15.2, color="#7C3AED")
     draw_arrow(90.2, 12.7, 90.2, 10.3, color="#DC2626")
 
-    save_fig(fig, "fig1_architecture")
+    save_fig(fig, "fig1_architecture", pad_inches=0.18)
 
 
 # ---------------------------------------------------------------------------
@@ -457,36 +457,33 @@ def make_fig3_mnar_stress() -> None:
 # FIGURE 4: Zero-Shot Cross-Hospital External Transfer (130,853 eICU Stays)
 # ---------------------------------------------------------------------------
 def make_fig4_zeroshot_eicu() -> None:
-    df_zs = pd.read_csv(os.path.join(S3C_DIR, "eicu_zeroshot_complete.csv"))
-    df_raw = df_zs[df_zs["Transfer_Mode"] == "Raw_ZeroShot_All_130k"].set_index("Model")
-    df_e1 = pd.read_csv(os.path.join(DATA_DIR, "jbi_exp1_5fold_adaptive_fusion.csv"))
-    df_e1_zs = df_e1[df_e1["Scenario"] == "ZeroShot_eICU"].set_index("Method")
+    df_u = pd.read_csv(os.path.join(DATA_DIR, "jbi_table3_zeroshot_unified.csv")).set_index("Model")
     df_mc = pd.read_csv(os.path.join(DATA_DIR, "jbi_exp3_matched_coverage_eicu.csv")).set_index("Method")
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.6, 4.55), gridspec_kw={"width_ratios": [1.06, 1.12]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.85), gridspec_kw={"width_ratios": [1.05, 1.15]})
 
     # --- Panel A: Raw Zero-Shot AUROC vs ECE Pareto Scatter ---
     pts = [
-        ("Adapt-DW (MICE+JUCO)", df_e1_zs.loc["Adapt-DW[q70_q98] (MICE+JUCO)", "ECE_unif_mean"],
-         df_e1_zs.loc["Adapt-DW[q70_q98] (MICE+JUCO)", "AUROC_mean"], OI["green"], "s", 115, (0.004, 0.0042)),
-        ("Adapt-DW (LGBM+JUCO)", df_e1_zs.loc["Adapt-DW[q70_q98] (LGBM+JUCO)", "ECE_unif_mean"],
-         df_e1_zs.loc["Adapt-DW[q70_q98] (LGBM+JUCO)", "AUROC_mean"], OI["blue"], "o", 115, (0.006, 0.0014)),
-        ("JUCO-v2 (-W)\n[89.4% alarm]", df_raw.loc["A2: No Epistemic Widths (-W)", "ECE_unif"],
-         df_raw.loc["A2: No Epistemic Widths (-W)", "AUROC"], OI["skyblue"], "D", 95, (0.003, -0.0055)),
-        ("A0 (Crisp Median)", df_raw.loc["A0: Crisp Median Forest", "ECE_unif"],
-         df_raw.loc["A0: Crisp Median Forest", "AUROC"], "#374151", "d", 70, (0.004, 0.0020)),
-        ("MICE+XGBoost", df_raw.loc["MICE+XGBoost", "ECE_unif"],
-         df_raw.loc["MICE+XGBoost", "AUROC"], "#065F46", "^", 95, (0.005, -0.0005)),
-        ("5-Seed LGBM [12.1%]", df_raw.loc["5-Seed LGBM Ensemble (DualGate)", "ECE_unif"],
-         df_raw.loc["5-Seed LGBM Ensemble (DualGate)", "AUROC"], OI["vermillion"], "D", 70, (-0.006, 0.0040)),
-        ("XGBoost", df_raw.loc["TunedXGBoost", "ECE_unif"],
-         df_raw.loc["TunedXGBoost", "AUROC"], OI["orange"], "v", 65, (-0.012, -0.0030)),
-        ("LightGBM", df_raw.loc["TunedLightGBM", "ECE_unif"],
-         df_raw.loc["TunedLightGBM", "AUROC"], "#B45309", "<", 65, (-0.012, -0.0075)),
-        ("CatBoost VE [20.2%]", df_raw.loc["TunedCatBoost (DualGate-VE)", "ECE_unif"],
-         df_raw.loc["TunedCatBoost (DualGate-VE)", "AUROC"], OI["purple"], "p", 75, (-0.025, 0.0032)),
-        ("ExtraTrees [2.6%]", df_raw.loc["TunedExtraTrees (DualGate)", "ECE_unif"],
-         df_raw.loc["TunedExtraTrees (DualGate)", "AUROC"], OI["gray"], "h", 65, (0.005, -0.0022)),
+        ("Adapt-DW (MICE+JUCO)", df_u.loc["Adapt-DW[q70_q98] (MICE+JUCO)", "Raw_ECE"],
+         df_u.loc["Adapt-DW[q70_q98] (MICE+JUCO)", "Raw_AUROC"], OI["green"], "s", 115, (0.004, 0.0042)),
+        ("Adapt-DW (LGBM+JUCO)", df_u.loc["Adapt-DW[q70_q98] (LGBM+JUCO)", "Raw_ECE"],
+         df_u.loc["Adapt-DW[q70_q98] (LGBM+JUCO)", "Raw_AUROC"], OI["blue"], "o", 115, (0.006, 0.0014)),
+        ("JUCO-v2 (-W)\n[89.4% alarm]", df_u.loc["JUCO-v2 (-W)", "Raw_ECE"],
+         df_u.loc["JUCO-v2 (-W)", "Raw_AUROC"], OI["skyblue"], "D", 95, (0.003, -0.0055)),
+        ("A0 (Crisp Median)", df_u.loc["A0: Crisp Median Forest", "Raw_ECE"],
+         df_u.loc["A0: Crisp Median Forest", "Raw_AUROC"], "#374151", "d", 70, (0.004, 0.0020)),
+        ("MICE+XGBoost", df_u.loc["MICE+XGBoost", "Raw_ECE"],
+         df_u.loc["MICE+XGBoost", "Raw_AUROC"], "#065F46", "^", 95, (0.005, -0.0005)),
+        ("5-Seed LGBM [12.1%]", df_u.loc["5-Seed LGBM Ensemble", "Raw_ECE"],
+         df_u.loc["5-Seed LGBM Ensemble", "Raw_AUROC"], OI["vermillion"], "D", 70, (-0.006, 0.0040)),
+        ("XGBoost", df_u.loc["TunedXGBoost", "Raw_ECE"],
+         df_u.loc["TunedXGBoost", "Raw_AUROC"], OI["orange"], "v", 65, (-0.012, -0.0030)),
+        ("LightGBM", df_u.loc["TunedLightGBM", "Raw_ECE"],
+         df_u.loc["TunedLightGBM", "Raw_AUROC"], "#B45309", "<", 65, (-0.012, -0.0075)),
+        ("CatBoost VE [20.2%]", df_u.loc["TunedCatBoost (VE)", "Raw_ECE"],
+         df_u.loc["TunedCatBoost (VE)", "Raw_AUROC"], OI["purple"], "p", 75, (-0.025, 0.0032)),
+        ("ExtraTrees [2.6%]", df_u.loc["TunedExtraTrees", "Raw_ECE"],
+         df_u.loc["TunedExtraTrees", "Raw_AUROC"], OI["gray"], "h", 65, (0.005, -0.0022)),
     ]
 
     for lbl, x_v, y_v, col, mk, sz, (dx, dy) in pts:
@@ -520,7 +517,7 @@ def make_fig4_zeroshot_eicu() -> None:
         ("5-Seed LGBM Ensemble (Std)", "5-Seed\nLGBM"),
     ]
     x2 = np.arange(len(mc_order))
-    bw = 0.32
+    bw = 0.29
     aucs = [df_mc.loc[m, "AUROC"] for m, _ in mc_order]
     bsss = [df_mc.loc[m, "BSS"] for m, _ in mc_order]
     eces = [df_mc.loc[m, "ECE_unif"] for m, _ in mc_order]
@@ -529,23 +526,24 @@ def make_fig4_zeroshot_eicu() -> None:
     ax2_r.spines["top"].set_visible(False)
     ax2_r.grid(False)
 
-    g1 = ax2.bar(x2 - bw / 2 - 0.02, aucs, width=bw, color=OI["blue"], edgecolor="white", label="Retained AUROC (left)")
-    g2 = ax2_r.bar(x2 + bw / 2 + 0.02, bsss, width=bw, color=OI["green"], edgecolor="white", label="Retained BSS [ECE] (right)")
+    g1 = ax2.bar(x2 - bw / 2 - 0.035, aucs, width=bw, color=OI["blue"], edgecolor="white", label="Retained AUROC (left)")
+    g2 = ax2_r.bar(x2 + bw / 2 + 0.035, bsss, width=bw, color=OI["green"], edgecolor="white", label="Retained BSS [ECE] (right)")
 
     for bar in g1:
         h = bar.get_height()
-        ax2.text(bar.get_x() + bar.get_width() / 2, h + 0.004, f"{h:.3f}",
-                 ha="center", va="bottom", fontsize=6.5, fontweight="bold", color=OI["blue"])
+        ax2.text(bar.get_x() + bar.get_width() / 2 - 0.02, h + 0.004, f"{h:.3f}",
+                 ha="center", va="bottom", fontsize=6.3, fontweight="bold", color=OI["blue"])
     for bar, ece_v in zip(g2, eces):
         h = bar.get_height()
-        y_txt = max(h, 0.0) + 0.007
-        ax2_r.text(bar.get_x() + bar.get_width() / 2 + 0.03, y_txt, f"{h:+.3f}\n[{ece_v:.3f}]",
-                   ha="center", va="bottom", fontsize=6.0, fontweight="bold", color="#065F46")
+        y_txt = max(h, 0.0) + 0.008
+        ax2_r.text(bar.get_x() + bar.get_width() / 2 + 0.05, y_txt, f"{h:+.3f}\n[{ece_v:.3f}]",
+                   ha="center", va="bottom", fontsize=5.9, fontweight="bold", color="#065F46")
 
     ax2.set_xticks(x2)
     ax2.set_xticklabels([lbl for _, lbl in mc_order], fontsize=7.0)
-    ax2.set_ylim(0.65, 0.915)
-    ax2_r.set_ylim(-0.03, 0.365)
+    ax2.set_xlim(-0.58, len(mc_order) - 0.36)
+    ax2.set_ylim(0.65, 0.922)
+    ax2_r.set_ylim(-0.03, 0.375)
     ax2_r.axhline(0.0, color="#6B7280", linewidth=0.8)
     ax2.set_ylabel("Matched-Coverage Retained AUROC", color=OI["blue"])
     ax2_r.set_ylabel("Retained Brier Skill Score (BSS)", color="#065F46")

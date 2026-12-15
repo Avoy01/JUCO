@@ -240,47 +240,43 @@ def make_table2_gate_and_confounder() -> None:
 # TABLE 3: Complete Zero-Shot MIMIC -> eICU (Full Cohort + Exact Matched 10.64%)
 # ---------------------------------------------------------------------------
 def make_table3_zeroshot_eicu() -> None:
-    df_zs = pd.read_csv(os.path.join(S3C_DIR, "eicu_zeroshot_complete.csv"))
-    df_raw = df_zs[df_zs["Transfer_Mode"] == "Raw_ZeroShot_All_130k"].set_index("Model")
-    df_rec = df_zs[df_zs["Transfer_Mode"] == "Platt_15pct_Recal_85pct_Eval"].set_index("Model")
-    df_e1 = pd.read_csv(os.path.join(DATA_DIR, "jbi_exp1_5fold_adaptive_fusion.csv"))
-    df_e1_zs = df_e1[df_e1["Scenario"] == "ZeroShot_eICU"].set_index("Method")
+    df_u = pd.read_csv(os.path.join(DATA_DIR, "jbi_table3_zeroshot_unified.csv")).set_index("Model")
     df_mc = pd.read_csv(os.path.join(DATA_DIR, "jbi_exp3_matched_coverage_eicu.csv")).set_index("Method")
     df_mc_st = pd.read_csv(os.path.join(DATA_DIR, "jbi_stats_matched_coverage_eicu.csv")).set_index("Comparator")
 
-    # Panel A: Full-Cohort Raw + Recalibrated (130,853 Stays)
+    # Panel A: Full-Cohort Raw + Recalibrated (130,853 Stays, 5-fold ensemble average, proper-risk p(1-p) AURC_B)
     rows_a = []
     panel_a_specs = [
-        ("e1", "Adapt-DW[q70_q98] (MICE+JUCO)", r"\textbf{Adapt-DW (MICE+JUCO)}", "89.4\\%"),
-        ("e1", "Adapt-DW[q70_q98] (LGBM+JUCO)", r"\textbf{Adapt-DW (LGBM+JUCO)}", "89.4\\%"),
-        ("zs", "A2: No Epistemic Widths (-W)", r"\textbf{JUCO-v2 (-W) [Canonical]}", "\\textbf{89.4\\%}"),
-        ("zs", "JUCO-v2 (DualGate-DW)", "JUCO-v2 (+W)", "88.4\\%"),
-        ("zs", "A0: Crisp Median Forest", "A0 (Crisp Median Forest)", "--"),
-        ("zs", "MICE+XGBoost", "MICE+XGBoost", "--"),
-        ("e1", "Adapt-GateC2[q70_q98] (MICE+JUCO)", "Gate-C2 Fusion (MICE+JUCO)", "43.5\\%"),
-        ("zs", "5-Seed LGBM Ensemble (DualGate)", "5-Seed LGBM Ensemble", "12.1\\%"),
-        ("zs", "TunedLightGBM", "TunedLightGBM", "--"),
-        ("zs", "TunedCatBoost (DualGate-VE)", "TunedCatBoost (VE)", "20.2\\%"),
-        ("zs", "TunedExtraTrees (DualGate)", "TunedExtraTrees", "2.6\\%"),
+        ("Adapt-DW[q70_q98] (MICE+JUCO)", r"\textbf{Adapt-DW (MICE+JUCO)}"),
+        ("Adapt-DW[q70_q98] (LGBM+JUCO)", r"\textbf{Adapt-DW (LGBM+JUCO)}"),
+        ("JUCO-v2 (-W)", r"\textbf{JUCO-v2 (-W) [Canonical]}"),
+        ("JUCO-v2 (+W)", "JUCO-v2 (+W)"),
+        ("A0: Crisp Median Forest", "A0 (Crisp Median Forest)"),
+        ("MICE+XGBoost", "MICE+XGBoost"),
+        ("Gate-C2 Fusion (MICE+JUCO)", "Gate-C2 Fusion (MICE+JUCO)"),
+        ("5-Seed LGBM Ensemble", "5-Seed LGBM Ensemble"),
+        ("TunedLightGBM", "TunedLightGBM"),
+        ("TunedXGBoost", "TunedXGBoost"),
+        ("TunedCatBoost (VE)", "TunedCatBoost (VE)"),
+        ("TunedExtraTrees", "TunedExtraTrees"),
     ]
-    for src, key, lbl, trig in panel_a_specs:
-        if src == "e1":
-            r = df_e1_zs.loc[key]
-            rows_a.append(
-                f"{lbl} & {fmt(r['AUROC_mean'])} & {fmt(r['Brier_mean'], 4, key == 'Adapt-DW[q70_q98] (MICE+JUCO)')} & "
-                f"{fmt(r['NLL_mean'], 4, key == 'Adapt-DW[q70_q98] (MICE+JUCO)')} & "
-                f"{fmt(r['ECE_unif_mean'])} & {fmt(r['AURC_Brier_mean'])} & -- & {trig} \\\\"
-            )
+    for key, lbl in panel_a_specs:
+        r = df_u.loc[key]
+        trig_val = r["Gate2_Trig"]
+        if pd.isna(trig_val):
+            trig = "--"
+        elif key == "JUCO-v2 (-W)":
+            trig = f"\\textbf{{{trig_val * 100:.1f}\\%}}"
         else:
-            r = df_raw.loc[key]
-            rc = df_rec.loc[key]
-            rows_a.append(
-                f"{lbl} & {fmt(r['AUROC'], 4, key == 'MICE+XGBoost')} & "
-                f"{fmt(r['Brier'], 4, key == 'A0: Crisp Median Forest')} & "
-                f"{fmt(r['NLL'], 4, key == 'A0: Crisp Median Forest')} & "
-                f"{fmt(r['ECE_unif'], 4, key in ('A0: Crisp Median Forest', 'A2: No Epistemic Widths (-W)'))} & "
-                f"{fmt(r['AURC_Brier'])} & {fmt(rc['AUROC'])} / {fmt(rc['ECE_unif'])} & {trig} \\\\"
-            )
+            trig = f"{trig_val * 100:.1f}\\%"
+        rows_a.append(
+            f"{lbl} & {fmt(r['Raw_AUROC'], 4, key == 'MICE+XGBoost')} & "
+            f"{fmt(r['Raw_Brier'], 4, key in ('Adapt-DW[q70_q98] (MICE+JUCO)', 'A0: Crisp Median Forest'))} & "
+            f"{fmt(r['Raw_NLL'], 4, key in ('Adapt-DW[q70_q98] (MICE+JUCO)', 'A0: Crisp Median Forest'))} & "
+            f"{fmt(r['Raw_ECE'], 4, key in ('A0: Crisp Median Forest', 'JUCO-v2 (-W)'))} & "
+            f"{fmt(r['AURC_Brier_Proper'], 4, key in ('Adapt-DW[q70_q98] (MICE+JUCO)', 'A0: Crisp Median Forest', 'MICE+XGBoost'))} & "
+            f"{fmt(r['Recal_AUROC'])} / {fmt(r['Recal_ECE'])} & {trig} \\\\"
+        )
 
     # Panel B: Exact Matched-Coverage (10.64%, N = 13,917 Stays)
     mc_specs = [
@@ -332,7 +328,7 @@ def make_table3_zeroshot_eicu() -> None:
         r"\midrule",
         *rows_b,
         r"\bottomrule",
-        r"\multicolumn{8}{@{}p{0.97\textwidth}}{\scriptsize At matched 10.64\% coverage, \texttt{Adapt-DW (MICE+JUCO)} outperforms \texttt{MICE+XGB + Gate-C2} by $+0.0630$ AUROC, $+0.1048$ BSS, and $-0.0417$ ECE (all Holm $p = 0.006$), standalone \texttt{JUCO-v2 (-W)} achieves $8.7\times$ lower ECE ($0.0085$ vs.\ $0.0738$), and \texttt{CatBoost VE} / \texttt{5-Seed LGBM} collapse to $0.699$--$0.729$ AUROC.}",
+        r"\multicolumn{8}{@{}p{0.97\textwidth}}{\scriptsize Panel~A evaluates 5-fold MIMIC-IV ensemble predictions across all 130{,}853 eICU stays with uniform proper-risk $\hat{p}(1-\hat{p})$ ranking for AURC$_{\text{B}}$. At matched 10.64\% coverage (Panel~B), \texttt{Adapt-DW (MICE+JUCO)} outperforms \texttt{MICE+XGB + Gate-C2} by $+0.0630$ AUROC, $+0.1048$ BSS, and $-0.0417$ ECE (all Holm $p = 0.006$), standalone \texttt{JUCO-v2 (-W)} achieves $8.7\times$ lower ECE ($0.0085$ vs.\ $0.0738$), and \texttt{CatBoost VE} / \texttt{5-Seed LGBM} collapse to $0.699$--$0.729$ AUROC.}",
         r"\end{tabular}",
         r"\end{table*}",
     ]
@@ -406,11 +402,14 @@ def make_table4_eicu_cv() -> None:
 # ---------------------------------------------------------------------------
 def make_table5_ablations() -> None:
     df_a = pd.read_csv(os.path.join(S3C_DIR, "task1_full_ablations.csv"))
+    df_e1 = pd.read_csv(os.path.join(DATA_DIR, "jbi_exp1_5fold_adaptive_fusion.csv"))
+    df_t2_sel = pd.read_csv(os.path.join(S3D_DIR, "test2_panel_selectivity.csv")).set_index("Method")
     piv = {sc: df_a[df_a["scenario"] == sc].set_index("Model")
            for sc in ("Clean", "MNAR_50", "MNAR_70", "Drop_ABG_Liver_Coag", "Partial_Shift")}
+    j_e1 = df_e1[df_e1["Method"] == "JUCO-v2 (-W)"].set_index("Scenario")
 
     order = [
-        ("A2: No Epistemic Widths (-W)", r"\textbf{JUCO-v2 (-W) [Canonical, 214 feats]}"),
+        ("UNIFIED_MINUS_W", r"\textbf{JUCO-v2 (-W) [Canonical, 214 feats]}"),
         ("JUCO-v2 (DualGate-DW)", "JUCO-v2 (+W) [Width-Augmented]"),
         ("A0: Crisp Median Forest", "A0 (Crisp Median Forest, No Fuzzy)"),
         ("A1: Fixed Params (No DE)", r"A1 (Fixed Defaults, $\eta=0.20, \gamma=3.5$, No DE)"),
@@ -421,14 +420,26 @@ def make_table5_ablations() -> None:
     ]
     rows = []
     for m, lbl in order:
+        if m == "UNIFIED_MINUS_W":
+            rc, r50, r70, rd3 = j_e1.loc["Clean"], j_e1.loc["MNAR_50"], j_e1.loc["MNAR_70"], j_e1.loc["Drop3"]
+            trig_s = f"{df_t2_sel.loc['JUCO-v2 (-W, DW-U_route)', 'Trig_Drop3']*100:.1f}\\%"
+            ood_v = df_t2_sel.loc["JUCO-v2 (-W, DW-U_route)", "Partial_Shift_OOD_AUROC"]
+            rows.append(
+                f"{lbl} & {fmt(rc['AUROC_mean'])} / {fmt(rc['ECE_unif_mean'])} & "
+                f"{fmt(r50['AUROC_mean'])} / {fmt(r50['ECE_unif_mean'])} & "
+                f"{fmt(r70['AUROC_mean'], 4, True)} / {fmt(r70['ECE_unif_mean'])} & "
+                f"{fmt(rd3['AUROC_mean'])} / {fmt(rd3['ECE_unif_mean'], 4, True)} & "
+                f"{trig_s} & {fmt(ood_v, 4, True)} \\\\"
+            )
+            continue
         rc, r50, r70, rd3, rps = piv["Clean"].loc[m], piv["MNAR_50"].loc[m], piv["MNAR_70"].loc[m], piv["Drop_ABG_Liver_Coag"].loc[m], piv["Partial_Shift"].loc[m]
         trig_s = f"{rd3['Gate2_Trig_mean']*100:.1f}\\%" if pd.notna(rd3["Gate2_Trig_mean"]) else "--"
         rows.append(
             f"{lbl} & {fmt(rc['AUROC_mean'])} / {fmt(rc['ECE_unif_mean'])} & "
             f"{fmt(r50['AUROC_mean'])} / {fmt(r50['ECE_unif_mean'])} & "
-            f"{fmt(r70['AUROC_mean'], 4, m == 'A2: No Epistemic Widths (-W)')} / {fmt(r70['ECE_unif_mean'])} & "
-            f"{fmt(rd3['AUROC_mean'])} / {fmt(rd3['ECE_unif_mean'], 4, m == 'A2: No Epistemic Widths (-W)')} & "
-            f"{trig_s} & {fmt(rps['Epi_OOD_AUROC_mean'], 4, m == 'A2: No Epistemic Widths (-W)')} \\\\"
+            f"{fmt(r70['AUROC_mean'])} / {fmt(r70['ECE_unif_mean'])} & "
+            f"{fmt(rd3['AUROC_mean'])} / {fmt(rd3['ECE_unif_mean'])} & "
+            f"{trig_s} & {fmt(rps['Epi_OOD_AUROC_mean'])} \\\\"
         )
 
     lines = [
@@ -485,22 +496,21 @@ def make_supp_tables() -> None:
     ]
     write_tex("tableS1_schedule_sensitivity.tex", "\n".join(s1))
 
-    # S2: Honest Negative Result on Naive Logit Temperature Scaling
-    df_t2 = pd.read_csv(os.path.join(S3E_DIR, "exp2_temp_scaling.csv"))
+    # S2: Honest Negative Result on Naive Logit Temperature Scaling (canonical [q70, q98])
+    df_t2 = pd.read_csv(os.path.join(DATA_DIR, "jbi_tableS2_q70_q98_temp_scaling.csv"))
     rows_s2 = []
     for sc in ("Drop3", "MNAR_50", "ZeroShot_eICU"):
-        for base in ("JUCO-v2 (-W)", "Adapt-DW (MICE+JUCO)"):
-            for kap in ("0.00", "0.10", "0.25", "0.50"):
-                m = f"{base} + Temp(k={kap})"
-                r = df_t2[(df_t2["Scenario"] == sc) & (df_t2["Method"] == m)].iloc[0]
+        for base, disp in (("JUCO-v2 (-W)", "JUCO-v2 (-W)"), ("Adapt-DW[q70_q98] (MICE+JUCO)", "Adapt-DW (MICE+JUCO)")):
+            for kap in (0.0, 0.1, 0.25, 0.5):
+                r = df_t2[(df_t2["Scenario"] == sc) & (df_t2["Base"] == base) & (np.isclose(df_t2["Kappa"], kap))].iloc[0]
                 rows_s2.append(
-                    f"{tex_esc(sc)} & {base} & {kap} & {r['AUROC']:.4f} & {r['Brier']:.4f} & "
+                    f"{tex_esc(sc)} & {disp} & {kap:.2f} & {r['AUROC']:.4f} & {r['Brier']:.4f} & "
                     f"{r['NLL']:.4f} & {r['ECE_unif']:.4f} & {r['AURC_Brier']:.4f} \\\\"
                 )
     s2 = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Honest Negative Result on Naive Routing-Entropy Logit Temperature Scaling ($\hat{p}^{\text{temp}} = \sigma(\mathrm{logit}(\hat{p})/T_i)$). While $\kappa > 0$ reduces \texttt{Drop3} ECE by 28\%, dividing negative logits by large $T_i$ on extreme shift pushes low-prevalence probabilities toward $0.50$, degrading calibration and AURC; consequently $\kappa = 0$ is retained in the main framework.}",
+        r"\caption{Negative Empirical Finding on Naive Routing-Entropy Logit Temperature Scaling ($\hat{p}^{\text{temp}} = \sigma(\mathrm{logit}(\hat{p})/T_i)$) under the canonical $[q_{70}, q_{98}]$ gate schedule ($\kappa = 0.00$ matches Tables~1 and 3 exactly). While $\kappa > 0$ reduces \texttt{Drop3} ECE by 27\%, dividing negative logits by large $T_i$ on extreme shift pushes low-prevalence probabilities toward $0.50$, degrading calibration and AURC; consequently $\kappa = 0$ is retained in the main framework.}",
         r"\label{tab:s2_temp_neg}",
         r"\scriptsize",
         r"\begin{tabular}{@{}llcccccc@{}}",
@@ -544,8 +554,17 @@ def make_supp_tables() -> None:
     write_tex("tableS3_etl_parity.tex", "\n".join(s3))
 
     df_ta = pd.read_csv(os.path.join(S3A_DIR, "trackA_fold1_bridge.csv"))
+    step_labels = {
+        "A-0: Legacy JUCO (exact Numba mirror)": "A-0 (Legacy baseline forest, d=6, K=180)",
+        "A-1: + Fix BUG-04 (NaN-aware StandardScaler)": "A-1 (+ NaN-preserving feature scaling)",
+        "A-2: + Fix BUG-01 (Unweighted forest)": "A-2 (+ Unweighted forest leaves and splits)",
+        "A-3: + Fix BUG-08 (Unweighted native-NaN P1)": "A-3 (+ Unbiased native-NaN Phase 1 quantiles)",
+        "A-4: + Fix BUG-02/03 (V2 gate, d=6, K=180)": "A-4 (+ Node-weighted quantiles and core-referenced gate, d=6, K=180)",
+        "A-5: + High Capacity (d=14, n_min=15, K=300)": "A-5 (+ High-capacity forest, d=14, n_min=15, K=300)",
+        "Ref: Legacy BaselineXGBoost (35 feat)": "Ref (Legacy XGBoost baseline, 35 features)",
+    }
     rows_s4 = [
-        f"{tex_esc(str(r['Step']).replace(': ', ' -- ').replace(':', ''))} & {r['AUROC']:.4f} & {r['AUPRC']:.4f} & {r['Brier']:.4f} & {r['ECE_unif']:.4f} & {r['Time_s']:.1f} \\\\"
+        f"{tex_esc(step_labels.get(str(r['Step']), str(r['Step']).replace(': ', ' -- ').replace(':', '')))} & {r['AUROC']:.4f} & {r['AUPRC']:.4f} & {r['Brier']:.4f} & {r['ECE_unif']:.4f} & {r['Time_s']:.1f} \\\\"
         for _, r in df_ta.iterrows()
     ]
     s4 = [
